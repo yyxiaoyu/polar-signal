@@ -267,8 +267,8 @@ input[type=range]{width:100%;accent-color:var(--orange);height:44px;margin:0}
   border-radius:14px;padding:12px 10px;
 }
 .saveCard img{
-  width:100%;height:auto;max-height:62dvh;object-fit:contain;border:2px solid var(--ink);
-  border-radius:14px;background:#fff;display:block;
+  width:100%;height:auto;max-height:62dvh;object-fit:contain;
+  background:#fff;display:block;
   -webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto;pointer-events:auto;
 }
 .saveCard .btnrow{margin-top:14px}
@@ -1349,7 +1349,7 @@ function wrapRich(ctx, segments, maxW, fontNormal, fontBold){
   return lines;
 }
 function drawPostcardImage(img){
-  var W = 750, PAD = 36, CARD_W = W - PAD*2, PHOTO_H = 400, BODY_PAD = 46;
+  var W = 750, PHOTO_H = 430, BODY_PAD = 46;
   var name = state.name || "一位通讯员";
   var n = doneCount(), pct = signalPct();
   var d = new Date();
@@ -1371,41 +1371,32 @@ function drawPostcardImage(img){
   var FONT_B = '700 34px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
   var LINE_H = 58;
   var measure = document.createElement("canvas").getContext("2d");
-  var lines = wrapRich(measure, segments, CARD_W - BODY_PAD*2, FONT, FONT_B);
+  var lines = wrapRich(measure, segments, W - BODY_PAD*2, FONT, FONT_B);
   var bodyH = BODY_PAD + lines.length * LINE_H + 30 + 2 + 34 + 46 + 42 + BODY_PAD;
-  var H = PAD + PHOTO_H + bodyH + PAD;
+  var H = PHOTO_H + bodyH;
 
   var cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
   var ctx = cv.getContext("2d");
   var INK = "#17334d", INK2 = "#4a657c", ORANGE = "#ff6a1a", ORANGE_D = "#e04e00";
 
-  // 奶油白底 + 圆点纹理
-  ctx.fillStyle = "#f8f4e9"; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "rgba(216,207,186,.55)";
-  for (var gy=22; gy<H; gy+=44) for (var gx=22; gx<W; gx+=44){
-    ctx.beginPath(); ctx.arc(gx, gy, 2, 0, Math.PI*2); ctx.fill();
-  }
-  // 卡片阴影 + 本体
-  rrPath(ctx, PAD+10, PAD+12, CARD_W, PHOTO_H + bodyH, 36);
-  ctx.fillStyle = "rgba(23,51,77,.18)"; ctx.fill();
-  rrPath(ctx, PAD, PAD, CARD_W, PHOTO_H + bodyH, 36);
-  ctx.fillStyle = "#fffdf6"; ctx.fill();
+  // 满幅出图：无外边距、无点纹背景、无圆角外框，
+  // 照片贴上/左/右边缘，奶油色正文底延伸到左右和下边缘
+  ctx.fillStyle = "#fffdf6"; ctx.fillRect(0, 0, W, H);
 
   // 照片（cover 裁切，焦点偏上，与页面一致）
   ctx.save();
-  rrPath(ctx, PAD, PAD, CARD_W, PHOTO_H + bodyH, 36); ctx.clip();
-  ctx.beginPath(); ctx.rect(PAD, PAD, CARD_W, PHOTO_H); ctx.clip();
+  ctx.beginPath(); ctx.rect(0, 0, W, PHOTO_H); ctx.clip();
   if (img && img.naturalWidth){
-    var scale = Math.max(CARD_W / img.naturalWidth, PHOTO_H / img.naturalHeight);
+    var scale = Math.max(W / img.naturalWidth, PHOTO_H / img.naturalHeight);
     var dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
-    var dx = PAD + (CARD_W - dw) / 2;
-    var dy = PAD + (PHOTO_H - dh) * 0.3;
+    var dx = (W - dw) / 2;
+    var dy = (PHOTO_H - dh) * 0.3;
     ctx.drawImage(img, dx, dy, dw, dh);
   } else {
-    var grad = ctx.createLinearGradient(0, PAD, 0, PAD + PHOTO_H);
+    var grad = ctx.createLinearGradient(0, 0, 0, PHOTO_H);
     grad.addColorStop(0, "#b9dcea"); grad.addColorStop(1, "#5f97bd");
-    ctx.fillStyle = grad; ctx.fillRect(PAD, PAD, CARD_W, PHOTO_H);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, PHOTO_H);
   }
   ctx.restore();
 
@@ -1413,7 +1404,7 @@ function drawPostcardImage(img){
   var title = "冰原信号 · 极夜 72 小时";
   ctx.font = '900 32px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
   var titleW = ctx.measureText(title).width + 44;
-  var titleX = PAD + 28, titleY = PAD + PHOTO_H - 84;
+  var titleX = 28, titleY = PHOTO_H - 84;
   rrPath(ctx, titleX, titleY, titleW, 58, 16);
   ctx.fillStyle = "rgba(255,253,246,.95)"; ctx.fill();
   ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
@@ -1422,7 +1413,7 @@ function drawPostcardImage(img){
 
   // 信号邮戳
   ctx.save();
-  ctx.translate(PAD + CARD_W - 92, PAD + 96);
+  ctx.translate(W - 92, 96);
   ctx.rotate(4 * Math.PI / 180);
   rrPath(ctx, -62, -74, 124, 148, 10);
   ctx.fillStyle = "#ffffff"; ctx.fill();
@@ -1436,8 +1427,8 @@ function drawPostcardImage(img){
   ctx.restore();
 
   // 正文（富文本换行，粗体段与页面一致）
-  var x0 = PAD + BODY_PAD;
-  var y = PAD + PHOTO_H + BODY_PAD + LINE_H/2;
+  var x0 = BODY_PAD;
+  var y = PHOTO_H + BODY_PAD + LINE_H/2;
   ctx.textAlign = "left"; ctx.textBaseline = "middle";
   lines.forEach(function(line){
     var cx = x0;
@@ -1454,21 +1445,17 @@ function drawPostcardImage(img){
   y += 30 - LINE_H/2;
   ctx.save();
   ctx.setLineDash([8, 8]); ctx.lineWidth = 3; ctx.strokeStyle = "#d8cfba";
-  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(PAD + CARD_W - BODY_PAD, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(W - BODY_PAD, y); ctx.stroke();
   ctx.restore();
   y += 34 + 23;
   ctx.font = '26px ui-monospace,Menlo,Consolas,monospace';
   ctx.fillStyle = INK2; ctx.textAlign = "left";
   ctx.fillText("徽章 ★×" + n + " / 5", x0, y);
   ctx.textAlign = "right";
-  ctx.fillText(state.ending ? "结局：" + state.ending : "结局：待解锁", PAD + CARD_W - BODY_PAD, y);
+  ctx.fillText(state.ending ? "结局：" + state.ending : "结局：待解锁", W - BODY_PAD, y);
   y += 46;
   ctx.textAlign = "left";
   ctx.fillText(dateStr, x0, y);
-
-  // 卡片描边（最后画，压住照片边缘）
-  rrPath(ctx, PAD, PAD, CARD_W, PHOTO_H + bodyH, 36);
-  ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
 
   return cv.toDataURL("image/png");
 }
