@@ -50,6 +50,8 @@ h2{font-size:27px;line-height:1.2;margin:6px 0 8px;font-weight:900}
 .btn:active{box-shadow:1px 1px 0 var(--ink)}
 .btn[disabled]{background:#cfc7b2;color:#8a8271;box-shadow:3px 3px 0 #b9b09a;cursor:not-allowed}
 .btn.ghost{background:var(--paper2);color:var(--ink)}
+.btn.restart{background:var(--paper2);color:var(--orange-d);border-color:var(--orange-d);box-shadow:3px 3px 0 var(--orange-d)}
+.btn.restart:active{box-shadow:1px 1px 0 var(--orange-d)}
 .btn.small{font-size:14px;padding:9px 16px;min-height:40px}
 .card{background:var(--paper2);border:2px solid var(--ink);border-radius:18px;padding:16px;box-shadow:4px 4px 0 rgba(23,51,77,.14)}
 .tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.14em;border:1.5px solid var(--ink);border-radius:999px;padding:3px 10px;background:var(--ice)}
@@ -67,6 +69,19 @@ input[type=range]{width:100%;accent-color:var(--orange);height:44px;margin:0}
   box-shadow:0 10px 30px rgba(0,0,0,.3);
 }
 .toast.show{transform:translate(-50%,0)}
+.modalOverlay{
+  position:fixed;inset:0;z-index:80;background:rgba(23,51,77,.48);
+  display:none;align-items:center;justify-content:center;padding:22px;
+}
+.modalOverlay.show{display:flex}
+.modalCard{
+  width:100%;max-width:350px;background:var(--paper2);border:2.5px solid var(--ink);
+  border-radius:20px;padding:22px 20px 18px;box-shadow:5px 5px 0 rgba(23,51,77,.35);
+  animation:fadein .25s ease;text-align:center;
+}
+.modalCard h3{margin:0 0 10px;font-size:22px;font-weight:900}
+.modalCard p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.8}
+.modalCard .btnrow{margin-top:18px}
 
 /* ---------- 开场调频 ---------- */
 .terminal{background:var(--ink);color:#dceef5;border-radius:20px;padding:18px;border:2px solid var(--ink);box-shadow:5px 5px 0 rgba(23,51,77,.25)}
@@ -107,8 +122,8 @@ input[type=range]{width:100%;accent-color:var(--orange);height:44px;margin:0}
 .blip:active{transform:translate(-50%,-50%)}
 .node.next .pin{animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{box-shadow:2px 2px 0 var(--ink),0 0 0 0 rgba(255,106,26,.45)}50%{box-shadow:2px 2px 0 var(--ink),0 0 0 12px rgba(255,106,26,0)}}
-.mapfoot{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
-.mapfoot .btn{flex:1}
+.mapfoot{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.mapfoot .btn{flex:1;width:100%}
 
 /* ---------- 站点一 ---------- */
 #skyBox{border:2px solid var(--ink);border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#bfe0f2,#fdf6df 78%);position:relative}
@@ -289,6 +304,7 @@ footer button{background:none;border:none;color:var(--warn);font-weight:800;font
   </div>
   <div class="mapfoot">
     <button class="btn ghost" id="toPostcardBtn">生成守护者明信片</button>
+    <button class="btn restart" id="restartBtnMap">↺ 重新开始 · 再玩一遍</button>
   </div>
   <p class="lead" style="font-size:13.5px;margin-top:12px" id="mapHint">点任意站点开始任务，顺序不限；修好一站，信号强度 +20%。</p>
 </section>
@@ -332,6 +348,9 @@ footer button{background:none;border:none;color:var(--warn);font-weight:800;font
   <div class="btnrow">
     <button class="btn" id="copyBtn">复制分享文案</button>
   </div>
+  <div class="btnrow">
+    <button class="btn restart" id="restartBtnCard">↺ 重新开始 · 再玩一遍</button>
+  </div>
   <footer>
     数据来源：课程示例素材整理（极地科普《极地来信》示例项目）；北极熊照片为示例素材。本页为纯 H5 单页作品，文案与数据都在代码顶部 CONFIG 区，改完保存即可重新分享。
     <br><button id="resetBtn">重置全部进度</button>
@@ -340,6 +359,16 @@ footer button{background:none;border:none;color:var(--warn);font-weight:800;font
 
 </div>
 <div class="toast" id="toast" role="status"></div>
+<div class="modalOverlay" id="restartModal" role="dialog" aria-modal="true" aria-labelledby="restartTitle">
+  <div class="modalCard">
+    <h3 id="restartTitle">↺ 重新开始？</h3>
+    <p>信号强度、5 个信号站、图鉴收集和明信片都会清空，回到最初的调频开场，完整再玩一遍。</p>
+    <div class="btnrow">
+      <button class="btn ghost" id="restartCancel">先不重来</button>
+      <button class="btn" id="restartConfirm">确认重来</button>
+    </div>
+  </div>
+</div>
 <script>
 /* ================================================================
    CONFIG —— 想改文案 / 数据，改这里就行（可编辑说明）
@@ -508,7 +537,7 @@ function renderMap(){
     el.addEventListener("click", function(){ openStation(el.getAttribute("data-station")); });
   });
   $("mapHint").textContent = signalPct() === 100
-    ? "5 个信号站全部修复，信号 100%！点下方按钮生成你的守护者明信片。"
+    ? "5 个信号站全部修复，信号 100%！点上方按钮生成你的守护者明信片，想再玩一遍就点「重新开始」。"
     : "点任意站点开始任务，顺序不限；修好一站，信号强度 +20%。橙色呼吸圈是建议的下一站。";
 }
 $("toPostcardBtn").addEventListener("click", function(){ renderPostcard(); show("view-postcard"); });
@@ -943,6 +972,33 @@ $("resetBtn").addEventListener("click", function(){
   state = {done:{}, dex:{}, ending:"", name:"", ice:null}; save();
   resetArmed = false; this.textContent = "重置全部进度";
   renderPostcard(); toast("进度已重置，回到地图重新出发");
+});
+
+/* ---------- 重新开始（地图页 / 明信片页共用，先确认防误触） ---------- */
+function openRestartModal(){ $("restartModal").classList.add("show"); }
+function closeRestartModal(){ $("restartModal").classList.remove("show"); }
+$("restartBtnMap").addEventListener("click", openRestartModal);
+$("restartBtnCard").addEventListener("click", openRestartModal);
+$("restartCancel").addEventListener("click", closeRestartModal);
+$("restartModal").addEventListener("click", function(e){
+  if (e.target === this) closeRestartModal();
+});
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape") closeRestartModal();
+});
+$("restartConfirm").addEventListener("click", function(){
+  // 清空全部进度：站点、图鉴、结局/海冰值、名字，并删掉本地存档
+  state = {done:{}, dex:{}, ending:"", name:"", ice:null};
+  try { localStorage.removeItem(LS_KEY); } catch(e){}
+  // 调频开场恢复初始状态（滑杆回 92.0，按钮重新锁定）
+  $("freqSlider").value = 92;
+  onFreq();
+  renderMap();
+  renderPostcard();
+  closeRestartModal();
+  show("view-boot");
+  drawWave();
+  toast("已重新开始，调频寻找信号吧");
 });
 
 /* ---------- 启动 ---------- */
