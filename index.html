@@ -49,6 +49,7 @@ h2{font-size:27px;line-height:1.2;margin:6px 0 8px;font-weight:900}
 }
 .btn:active{box-shadow:1px 1px 0 var(--ink)}
 .btn[disabled]{background:#cfc7b2;color:#8a8271;box-shadow:3px 3px 0 #b9b09a;cursor:not-allowed}
+.btn[disabled]:active{transform:none;box-shadow:3px 3px 0 #b9b09a}
 .btn.ghost{background:var(--paper2);color:var(--ink)}
 .btn.restart{background:var(--paper2);color:var(--orange-d);border-color:var(--orange-d);box-shadow:3px 3px 0 var(--orange-d)}
 .btn.restart:active{box-shadow:1px 1px 0 var(--orange-d)}
@@ -555,20 +556,20 @@ function onFreq(){
     btn.disabled = false; btn.textContent = "进入冰原地图 →";
   } else {
     $("sigState").textContent = "SEARCHING…";
-    hint.textContent = ad < 1.5 ? "有声音了！再微调一点点……" :
-      (diff < 0 ? "只有噪声，往高频方向找 →" : "← 过头了，往低频方向回一点");
+    hint.textContent = (ad < 1.5 ? "有声音了！再微调一点点……" :
+      (diff < 0 ? "只有噪声，往高频方向找 →" : "← 过头了，往低频方向回一点")) +
+      (doneCount() > 0 ? "（已保存进度 " + signalPct() + "%，锁定后继续）" : "");
     btn.disabled = true; btn.textContent = "信号未锁定";
   }
 }
 $("freqSlider").addEventListener("input", onFreq);
-$("enterBtn").addEventListener("click", function(){ renderMap(); show("view-map"); });
-if (doneCount() > 0){
-  var eb = $("enterBtn"); eb.disabled = false;
-  eb.textContent = "继续上次进度（信号 " + signalPct() + "%）→";
-  $("tuneHint").textContent = "检测到已保存进度，可直接继续，或重新调频。";
-}
+$("enterBtn").addEventListener("click", function(){
+  // 双保险：未锁定（按滑杆当前值复核）时点击一律无效，必须先调频锁定
+  if (!locked || Math.abs(parseFloat($("freqSlider").value) - CONFIG.targetFreq) > 0.3) return;
+  renderMap(); show("view-map");
+});
+// 初始化只按当前频率决定按钮状态：有已保存进度也不绕过调频，锁定后进入地图进度照常保留
 onFreq();
-if (doneCount() > 0){ $("enterBtn").disabled = false; }
 
 /* ---------- 1 地图 ---------- */
 function renderMap(){
