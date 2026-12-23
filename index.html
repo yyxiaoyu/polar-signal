@@ -264,8 +264,23 @@ a.btn{text-decoration:none}
 }
 .saveCard h3{margin:0 0 6px;font-size:20px;font-weight:900}
 .saveCard .saveHint{margin:0 0 12px;color:var(--orange-d);font-weight:800;font-size:15px;line-height:1.6}
-.saveCard img{width:100%;height:auto;max-height:58dvh;object-fit:contain;border:2px solid var(--ink);border-radius:14px;background:#fff;display:block}
+.saveCard.wechat .saveHint{
+  font-size:21px;line-height:1.45;background:#ffe3cf;border:2px solid var(--orange-d);
+  border-radius:14px;padding:12px 10px;margin-bottom:8px;
+}
+.saveCard .saveSubHint{display:none;margin:0 0 12px;color:var(--ink2);font-size:13px;line-height:1.7}
+.saveCard.wechat .saveSubHint{display:block}
+.saveCard img{
+  width:100%;height:auto;max-height:58dvh;object-fit:contain;border:2px solid var(--ink);
+  border-radius:14px;background:#fff;display:block;
+  -webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto;pointer-events:auto;
+}
+.saveCard.wechat img{max-height:62dvh}
 .saveCard .btnrow{margin-top:14px}
+#copyLinkRow{display:none}
+.saveCard.wechat #copyLinkRow{display:flex}
+#copyLinkFallback{display:none;width:100%;margin-top:12px;border:2px dashed var(--line);border-radius:12px;padding:11px 12px;font-size:13px;font-family:var(--mono);background:#fff;color:var(--ink)}
+#copyLinkFallback.show{display:block}
 .confetti{position:fixed;top:-14px;z-index:70;pointer-events:none;border-radius:3px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(108vh) rotate(720deg)}}
 </style>
@@ -411,10 +426,15 @@ a.btn{text-decoration:none}
   </div>
 </div>
 <div class="saveOverlay" id="saveModal" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
-  <div class="saveCard">
+  <div class="saveCard" id="saveCard">
     <h3 id="saveTitle">你的守护者明信片</h3>
-    <p class="saveHint">长按图片保存到相册</p>
+    <p class="saveHint" id="saveHint">长按图片保存到相册</p>
+    <p class="saveSubHint">微信里点下载会被拦截，长按图片保存最稳。也可以复制链接，粘贴到手机浏览器打开后再下载。</p>
     <img id="saveImg" alt="守护者明信片图片预览，长按可保存">
+    <input id="copyLinkFallback" type="text" readonly aria-label="页面链接，长按复制">
+    <div class="btnrow" id="copyLinkRow">
+      <button class="btn ghost" id="copyLinkBtn">复制链接去浏览器打开</button>
+    </div>
     <div class="btnrow">
       <a class="btn" id="saveDownload" download="冰原信号明信片.png">下载图片</a>
       <button class="btn ghost" id="saveClose">关闭</button>
@@ -1469,6 +1489,48 @@ function drawPostcardImage(img){
 
   return cv.toDataURL("image/png");
 }
+/* 微信内置浏览器会拦截文件下载（弹「可在浏览器打开此网页来下载文件」），
+   纯 H5 也无法自动跳外部浏览器或申请相册权限。所以微信里隐藏下载按钮，
+   主推长按 <img> 保存到相册，并提供复制链接去浏览器打开的兜底。 */
+var isWeChat = /MicroMessenger/i.test(navigator.userAgent || "");
+function setupSaveModal(){
+  var card = $("saveCard"), dl = $("saveDownload");
+  if (isWeChat){
+    card.classList.add("wechat");
+    $("saveHint").textContent = "长按图片 → 保存到相册";
+    dl.style.display = "none";
+    dl.removeAttribute("href");
+  } else {
+    card.classList.remove("wechat");
+    $("saveHint").textContent = "长按图片保存到相册，或点下方按钮下载";
+    dl.style.display = "";
+  }
+}
+setupSaveModal();
+$("copyLinkBtn").addEventListener("click", function(){
+  var url = window.location.href;
+  function manual(){
+    var input = $("copyLinkFallback");
+    input.value = url;
+    input.classList.add("show");
+    input.focus(); input.select();
+    try { input.setSelectionRange(0, url.length); } catch(e){}
+    toast("链接已显示，长按上方链接手动复制");
+  }
+  function done(){ toast("链接已复制，粘贴到手机浏览器打开后即可下载"); }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(done, function(){
+      // 微信里 Clipboard API 常被拒，退回 execCommand 再退手动复制
+      var ta = document.createElement("textarea");
+      ta.value = url; ta.style.cssText = "position:fixed;opacity:0";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch(e){}
+      ta.remove();
+      if (ok) done(); else manual();
+    });
+  } else manual();
+});
 $("saveBtn").addEventListener("click", function(){
   // 用当前输入的名字（没点生成也算数），空名用默认称呼
   state.name = $("nameInput").value.trim(); save();
@@ -1480,7 +1542,8 @@ $("saveBtn").addEventListener("click", function(){
     try {
       var url = drawPostcardImage(okImg);
       $("saveImg").src = url;
-      $("saveDownload").href = url;
+      if (!isWeChat) $("saveDownload").href = url;
+      setupSaveModal();
       $("saveModal").classList.add("show");
     } catch(e){
       toast("图片生成失败，换个浏览器再试试");
